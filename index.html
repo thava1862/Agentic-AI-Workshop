@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ShopEasy Data Analyst Agent Dashboard</title>
+    <meta name="description" content="A live, multi-agent AI dashboard powered by Gemini 2.5 Flash for dynamic data analysis, charting, and business intelligence.">
+    
+    <!-- External Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+    
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Background Glow -->
+    <div class="glow-container">
+        <div class="glow-orb orb-1"></div>
+        <div class="glow-orb orb-2"></div>
+        <div class="glow-orb orb-3"></div>
+    </div>
+    
+    <!-- Top Navigation Bar -->
+    <header class="top-nav">
+        <div class="nav-logo">
+            <span class="logo-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+                </svg>
+            </span>
+            <span>ShopEasy <span class="gradient-text">Analyst Agent</span></span>
+        </div>
+        
+        <!-- API Key Inputs -->
+        <div class="settings-tray">
+            <div class="api-key-input-wrapper">
+                <input type="password" id="gemini-api-key" class="api-key-input" placeholder="Enter Gemini API Key..." aria-label="Gemini API Key">
+                <div id="key-status-dot" class="api-key-status" title="API Key Status"></div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Workspace Container -->
+    <main class="container">
+        
+        <!-- Step Indicator / Progress Tracker -->
+        <div class="wizard-progress">
+            <div class="progress-step active" id="pstep-1">
+                <span class="step-num">1</span>
+                <span>Data Ingestion</span>
+            </div>
+            <div class="progress-line" id="pline-1"></div>
+            <div class="progress-step" id="pstep-2">
+                <span class="step-num">2</span>
+                <span>Questions</span>
+            </div>
+            <div class="progress-line" id="pline-2"></div>
+            <div class="progress-step" id="pstep-3">
+                <span class="step-num">3</span>
+                <span>AI Config</span>
+            </div>
+            <div class="progress-line" id="pline-3"></div>
+            <div class="progress-step" id="pstep-4">
+                <span class="step-num">4</span>
+                <span>Dashboard</span>
+            </div>
+        </div>
+
+        <!-- ==================== STEP 1: DATA SOURCE INPUT ==================== -->
+        <section class="step-container active" id="step-1">
+            <div class="glass-card">
+                <h2 class="card-title">Connect Your Data Source</h2>
+                <p class="card-subtitle">Connect your custom transactional or product sales dataset. Paste a public Google Sheets CSV URL, or select our sample data source to explore the dashboard immediately.</p>
+                
+                <div class="form-group">
+                    <label for="csv-url" class="form-label">Google Sheet CSV Export Link</label>
+                    <input type="url" id="csv-url" class="form-input" placeholder="https://docs.google.com/spreadsheets/d/.../export?format=csv" value="https://docs.google.com/spreadsheets/d/1XyCozwO-pS611t5p9tH2vA9J4G1Rz1z1wK1tPZ1u1w1/export?format=csv">
+                </div>
+                
+                <div class="form-actions">
+                    <button id="btn-fetch-data" class="btn-primary">
+                        <span>Ingest & Analyze Schema</span>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="23 4 23 10 17 10"></polyline>
+                            <polyline points="1 20 1 14 7 14"></polyline>
+                            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                        </svg>
+                    </button>
+                    <button id="btn-load-sample" class="btn-secondary">Use Demo Dataset</button>
+                </div>
+                
+                <!-- Dynamic Data Schema / Preview Panel -->
+                <div id="data-preview-panel" class="preview-container" style="display: none;">
+                    <h3 class="card-title" style="font-size: 1.25rem; margin-bottom: 1.25rem;">Data Schema & Ingestion Preview</h3>
+                    
+                    <div class="schema-summary-grid">
+                        <div class="stat-box">
+                            <div class="stat-label">Total Rows</div>
+                            <div class="stat-val" id="meta-row-count">0</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Date Bounds</div>
+                            <div class="stat-val" id="meta-date-bounds">-</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Columns Detected</div>
+                            <div class="stat-val" id="meta-col-count">0</div>
+                        </div>
+                    </div>
+                    
+                    <h4 class="form-label" style="margin-bottom: 0.75rem;">Detected Schema Mapping</h4>
+                    <div class="table-wrapper">
+                        <table class="custom-table">
+                            <thead>
+                                <tr>
+                                    <th>Column Name</th>
+                                    <th>Detected Type</th>
+                                    <th>Sample Values (Row 1-3)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="schema-table-body">
+                                <!-- Rendered dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <h4 class="form-label" style="margin-bottom: 0.75rem;">First 3 Sample Rows</h4>
+                    <div class="table-wrapper">
+                        <table class="custom-table" id="sample-rows-table">
+                            <thead id="sample-rows-head">
+                                <!-- Rendered dynamically -->
+                            </thead>
+                            <tbody id="sample-rows-body">
+                                <!-- Rendered dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <div style="display: flex; justify-content: flex-end; margin-top: 1.5rem;">
+                        <button id="btn-confirm-step-1" class="btn-primary">
+                            <span>Confirm & Proceed</span>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== STEP 2: BUSINESS QUESTIONS INPUT ==================== -->
+        <section class="step-container" id="step-2">
+            <div class="glass-card">
+                <h2 class="card-title">What business questions do you have?</h2>
+                <p class="card-subtitle">Define up to 5 business questions you want answered from this dataset. Our AI Chart Architect will analyze the data schema and recommend the ideal visualization structure.</p>
+                
+                <div class="questions-list" id="questions-inputs-container">
+                    <!-- Questions inputs render here dynamically (1 to 5) -->
+                </div>
+                
+                <div class="form-actions" style="display: flex; justify-content: space-between; align-items: center;">
+                    <button id="btn-add-question" class="btn-secondary">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                        <span>Add Question</span>
+                    </button>
+                    
+                    <div style="display: flex; gap: 1rem;">
+                        <button id="btn-back-step-2" class="btn-secondary">Back</button>
+                        <button id="btn-submit-questions" class="btn-primary">
+                            <span>Submit to Chart Architect Agent</span>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== STEP 3: AI CHART RECOMMENDATIONS ==================== -->
+        <section class="step-container" id="step-3">
+            <div class="glass-card">
+                <h2 class="card-title">Confirm Chart Configurations</h2>
+                <p class="card-subtitle">Review the AI-recommended chart configurations. You can customize the chart type and coordinates below using fields dynamically pulled from your dataset columns.</p>
+                
+                <div class="recs-grid" id="recommendations-container">
+                    <!-- Recommendation cards render dynamically -->
+                </div>
+                
+                <div class="form-actions" style="display: flex; justify-content: flex-end; gap: 1rem;">
+                    <button id="btn-back-step-3" class="btn-secondary">Back</button>
+                    <button id="btn-confirm-recs" class="btn-primary">
+                        <span>Confirm & Generate Dashboard</span>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== STEP 4 & 5: DYNAMIC DASHBOARD RENDERS ==================== -->
+        <section class="step-container" id="step-4">
+            
+            <!-- Dashboard Top Metadata & Refresh Action -->
+            <div class="dashboard-header-block">
+                <div class="dash-meta">
+                    <h2 class="card-title" id="dash-main-title">ShopEasy Executive Intelligence</h2>
+                    <div class="dash-meta-row">
+                        <span class="dash-badge">Live Dataset</span>
+                        <span>Date Range: <strong id="dash-date-range">-</strong></span>
+                        <span>&bull;</span>
+                        <a href="#" id="dash-source-link" class="dash-link" target="_blank">
+                            <span>View Source Google Sheet</span>
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+                        </a>
+                    </div>
+                </div>
+                <button id="btn-refresh-pipeline" class="btn-primary">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+                    <span>Refresh Dashboard</span>
+                </button>
+            </div>
+
+            <!-- Agent Status Tracking Bar -->
+            <div class="status-panel" id="agent-status-panel">
+                <div class="status-item waiting" id="agent-loader">
+                    <div class="status-dot-outer"><div class="status-dot"></div></div>
+                    <span class="status-name">Data Loader</span>
+                    <span class="status-state" id="state-loader">Waiting</span>
+                </div>
+                <div class="status-item waiting" id="agent-explorer">
+                    <div class="status-dot-outer"><div class="status-dot"></div></div>
+                    <span class="status-name">Schema Explorer</span>
+                    <span class="status-state" id="state-explorer">Waiting</span>
+                </div>
+                <div class="status-item waiting" id="agent-architect">
+                    <div class="status-dot-outer"><div class="status-dot"></div></div>
+                    <span class="status-name">Chart Architect</span>
+                    <span class="status-state" id="state-architect">Waiting</span>
+                </div>
+                <div class="status-item waiting" id="agent-kpi">
+                    <div class="status-dot-outer"><div class="status-dot"></div></div>
+                    <span class="status-name">KPI Calculator</span>
+                    <span class="status-state" id="state-kpi">Waiting</span>
+                </div>
+                <div class="status-item waiting" id="agent-renderer">
+                    <div class="status-dot-outer"><div class="status-dot"></div></div>
+                    <span class="status-name">Chart Renderer</span>
+                    <span class="status-state" id="state-renderer">Waiting</span>
+                </div>
+                <div class="status-item waiting" id="agent-insight">
+                    <div class="status-dot-outer"><div class="status-dot"></div></div>
+                    <span class="status-name">Insight Generator</span>
+                    <span class="status-state" id="state-insight">Waiting</span>
+                </div>
+            </div>
+
+            <!-- Agent Operations Terminal Console -->
+            <div class="console-card">
+                <div class="console-header">
+                    <div class="console-title">
+                        <div class="console-dot active" id="console-status-indicator"></div>
+                        <span>AGENT OPERATIONS CONSOLE</span>
+                    </div>
+                    <div style="display: flex; gap: 6px;">
+                        <span style="width: 10px; height: 10px; border-radius: 50%; background: #ef4444; display: inline-block;"></span>
+                        <span style="width: 10px; height: 10px; border-radius: 50%; background: #eab308; display: inline-block;"></span>
+                        <span style="width: 10px; height: 10px; border-radius: 50%; background: #22c55e; display: inline-block;"></span>
+                    </div>
+                </div>
+                <div class="console-body" id="console-logs-container">
+                    <div class="console-line info"><span class="timestamp">[11:55:00]</span>System Initialized. Awaiting pipeline execution...</div>
+                </div>
+            </div>
+
+            <!-- Dynamic KPI Cards -->
+            <div class="kpi-grid" id="kpi-cards-grid">
+                <!-- KPI Revenue Card -->
+                <div class="kpi-card revenue" id="kpi-card-revenue" style="display: none;">
+                    <div class="kpi-info">
+                        <span class="kpi-label">Total Revenue</span>
+                        <span class="kpi-value" id="kpi-val-revenue">$0.00</span>
+                    </div>
+                    <div class="kpi-icon-wrapper">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="12" y1="1" x2="12" y2="23"></line>
+                            <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+                        </svg>
+                    </div>
+                </div>
+
+                <!-- KPI Order Card -->
+                <div class="kpi-card orders" id="kpi-card-orders" style="display: none;">
+                    <div class="kpi-info">
+                        <span class="kpi-label">Total Orders</span>
+                        <span class="kpi-value" id="kpi-val-orders">0</span>
+                    </div>
+                    <div class="kpi-icon-wrapper">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="9" cy="21" r="1"></circle>
+                            <circle cx="20" cy="21" r="1"></circle>
+                            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+                        </svg>
+                    </div>
+                </div>
+
+                <!-- KPI Delivery Card -->
+                <div class="kpi-card delivery" id="kpi-card-delivery" style="display: none;">
+                    <div class="kpi-info">
+                        <span class="kpi-label">Avg Delivery Days</span>
+                        <span class="kpi-value" id="kpi-val-delivery">0.0 days</span>
+                    </div>
+                    <div class="kpi-icon-wrapper">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="1" y="3" width="15" height="13"></rect>
+                            <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
+                            <circle cx="5.5" cy="18.5" r="2.5"></circle>
+                            <circle cx="18.5" cy="18.5" r="2.5"></circle>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dynamic Chart Sections -->
+            <div class="charts-grid" id="dashboard-charts-container">
+                <!-- Rendered dynamically -->
+            </div>
+
+            <!-- AI Strategic Insights Block -->
+            <div class="insights-card" id="insights-section" style="margin-top: 3rem;">
+                <div class="insights-header">
+                    <h3 class="insights-title">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent-purple);">
+                            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                            <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                            <line x1="12" y1="22.08" x2="12" y2="12"></line>
+                        </svg>
+                        <span>Strategic Business Insights</span>
+                    </h3>
+                    <span class="ai-badge">Gemini 2.5 Flash</span>
+                </div>
+                
+                <ul class="insights-list" id="insights-bullet-list">
+                    <!-- Streamed dynamically -->
+                </ul>
+                
+                <div class="insight-loading-stream" id="insights-stream-loading" style="display: none; margin-top: 1rem;">
+                    <span>Synthesizing insights and streaming bullet points</span>
+                    <span class="stream-dot"></span>
+                    <span class="stream-dot"></span>
+                    <span class="stream-dot"></span>
+                </div>
+            </div>
+            
+            <!-- Navigation back/controls for wizard dashboard -->
+            <div style="display: flex; justify-content: flex-start; margin-top: 2rem;">
+                <button id="btn-back-step-4" class="btn-secondary">Modify Configurations</button>
+            </div>
+            
+        </section>
+
+        <!-- Footer Notice -->
+        <p class="footer-text">
+            ShopEasy Operations Platform &bull; Multi-Agent Orchestration &bull; Powered by Gemini 2.5 Flash
+        </p>
+    </main>
+
+    <!-- Global Toast Notifications -->
+    <div id="toast" class="toast-msg">
+        <svg class="toast-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+        </svg>
+        <span id="toast-text">Warning notification message.</span>
+    </div>
+
+    <!-- Core App Dashboard logic -->
+    <script src="dashboard.js"></script>
+</body>
+</html>
